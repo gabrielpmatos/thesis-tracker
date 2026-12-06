@@ -256,7 +256,7 @@ app.addEventListener('change',ev=>{
   else if(el.id==='weekly')logView();
 });
 app.addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b||b.type==='submit')return;
+  const b=ev.target.closest('button');if(!b||(b.type==='submit'&&b.form))return;
   if(b.id==='addch'){S.chapters.push({id:uid(),name:'New chapter',pages:0,target:20,note:''});render();const n=app.querySelectorAll('.nm');const l=n[n.length-1];if(l){l.focus();l.select()}touch(2500);return}
   if(b.id==='ghoff'){gh=null;try{localStorage.removeItem(GHK)}catch(e){}render();setMode('local');return}
   if(b.dataset.del){S.log=S.log.filter(e=>e.id!==b.dataset.del);logView();touch(800);return}
