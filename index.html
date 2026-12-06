@@ -1,0 +1,291 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thesis tracker</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Serif+Display&display=swap" rel="stylesheet"><style id="css">
+/* VOICE: warm, encouraging, tidy — a friend keeping score, not a manager.
+   IDEA: the bound thesis seen from the spine: one bar, one segment per chapter, each as wide as its planned pages.
+   PICTURE: the segmented spine across the navy header, big pages-written count and days-to-go beside it.
+   COLOUR and TYPE: Columbia navy field, sky-blue fills, one coral accent for the streak; DM Serif Display + DM Sans, DM Mono for figures.
+   LAYOUT: navy header band, chapters list, pale writing-log band with streak, weekly goal, heatmap; sync settings in the footer. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1322);--ink:light-dark(#0f1b2d,#e6edf7);--mute:light-dark(#55647a,#9aa8bc);--navy:light-dark(#003b89,#8cc8e0);--sky:light-dark(#aedcea,#1f3d5e);--wash:light-dark(#eef6fa,#101c30);--line:light-dark(#d3e1ea,#24344c);--acc:light-dark(#c9471c,#ff8d63);--hbg:light-dark(#003b89,#0f2747);--card:light-dark(#fff,#0d182b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h2{font:400 32px/1.05 "DM Serif Display",Georgia,serif;margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--navy);color:var(--bg);font-weight:700;cursor:pointer}
+.ib{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;font-size:17px;flex:none}
+.ib:hover{border-color:var(--navy)}.ib.arm{width:auto;padding:0 10px;background:var(--acc);color:#fff;border-color:var(--acc);font-size:14px;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{background:var(--hbg);color:#fff}
+.hd{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px}
+.title{font:400 clamp(32px,5vw,52px)/1.05 "DM Serif Display",Georgia,serif;background:none;border:0;border-bottom:2px dashed transparent;padding:0 0 4px;width:min(100%,24ch);color:#fff}
+.title:hover,.title:focus{border-bottom-color:rgba(255,255,255,.4);outline:0}
+.save{margin:0;font-size:13px;color:rgba(255,255,255,.72);text-align:right}
+</style></head><body><div id="app"></div><script type="application/json" id="state">{"title":"My thesis","due":"2027-03-01","weekly":2500,"chapters":[{"id":"c1","name":"Introduction","pages":0,"target":10,"note":""},{"id":"c2","name":"Background and literature review","pages":0,"target":30,"note":""},{"id":"c3","name":"Methods","pages":0,"target":25,"note":""},{"id":"c4","name":"Results","pages":0,"target":40,"note":""},{"id":"c5","name":"Discussion","pages":0,"target":25,"note":""},{"id":"c6","name":"Conclusion","pages":0,"target":10,"note":""}],"log":[],"saved":1796597142065}</script><script id="app-js">{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HEAD='<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thesis tracker</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Serif+Display&display=swap" rel="stylesheet">';
+const CSS2=`
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px 40px;margin:28px 0 24px;align-items:end}
+.big{font:500 clamp(64px,11vw,112px)/.9 "DM Mono",monospace;letter-spacing:-.04em}
+.big small{font-size:.32em;letter-spacing:0;margin-left:6px;color:#aedcea}.lab{display:block;font:500 15px "DM Sans",sans-serif;letter-spacing:0;color:#aedcea;margin-top:10px}
+.due{display:grid;gap:6px;justify-items:start}.due b{font:500 40px/1 "DM Mono",monospace}
+.due span{color:#aedcea;font-size:15px}
+.due input{color-scheme:dark;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:8px;padding:8px 10px;font-size:16px;color:#fff;min-height:44px}
+.pace{font-size:15px;color:rgba(255,255,255,.85);margin:0}
+.spine{display:flex;gap:5px;height:72px}
+.seg{flex-basis:0;flex-shrink:1;position:relative;border-radius:8px;background:rgba(255,255,255,.14);overflow:hidden;min-width:8px}
+.seg i{position:absolute;inset:0 auto 0 0;background:#aedcea;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.seg.done i{background:#fff}
+.seg b{position:absolute;left:8px;bottom:7px;font:500 13px "DM Mono",monospace;color:#003b89;white-space:nowrap;overflow:hidden;max-width:calc(100% - 12px)}
+.seg.zero b{color:rgba(255,255,255,.75)}
+.under{display:flex;justify-content:space-between;font:13px "DM Mono",monospace;color:rgba(255,255,255,.7);margin-top:8px}
+.sh{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.hint{color:var(--mute);margin:0 0 20px;max-width:64ch}
+.chs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ch{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,1.5fr) auto;gap:8px 16px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.num{font:500 15px "DM Mono",monospace;color:var(--mute)}
+.nm{font-weight:700;font-size:17px;border:0;border-bottom:1px dashed transparent;background:none;padding:6px 0;width:100%}
+.nm:hover,.nm:focus{border-bottom-color:var(--line);outline:0}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pg{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--mute);white-space:nowrap}
+.pg input{width:4.3em;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:500 16px "DM Mono",monospace;text-align:right;background:var(--bg);color:var(--ink)}
+.mb{flex:1 1 110px;height:10px;border-radius:99px;background:var(--sky);overflow:hidden}.mb i{display:block;height:100%;background:var(--navy);border-radius:99px;transition:width .4s}
+.stg{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--wash);color:var(--navy);white-space:nowrap}
+.stg.d{background:var(--navy);color:var(--bg)}
+.note{grid-column:2/4;border:0;background:var(--wash);border-radius:8px;padding:8px 12px;font-size:15px;width:100%}
+.note::placeholder{color:var(--mute)}
+.mv{display:flex;gap:6px;grid-row:1/3;grid-column:4}
+.alt{background:var(--wash)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:18px 0 22px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.st b{display:block;font:500 40px/1.05 "DM Mono",monospace}.st.fire b{color:var(--acc)}
+.st span{color:var(--mute);font-size:15px}
+.gbar{height:10px;border-radius:99px;background:var(--sky);margin:10px 0 6px;overflow:hidden}.gbar i{display:block;height:100%;background:var(--navy);border-radius:99px}
+.goal{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.goal input{width:6.5em;border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:16px;background:var(--bg)}
+form.lg{display:grid;grid-template-columns:auto 8em 8em minmax(0,1fr) auto;gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+form label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mute)}
+form input{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;font-weight:400;background:var(--bg);color:var(--ink);width:100%}
+.hm{margin:26px 0 8px;overflow-x:auto}
+.heat{display:grid;grid-template-rows:repeat(7,14px);grid-auto-flow:column;grid-auto-columns:14px;gap:4px;width:max-content}
+.heat i{border-radius:3px;background:var(--line)}.heat i.l1{background:var(--sky)}.heat i.l2{background:color-mix(in srgb,var(--navy) 45%,var(--sky))}.heat i.l3{background:color-mix(in srgb,var(--navy) 75%,var(--sky))}.heat i.l4{background:var(--navy)}.heat i.fut{background:none}.heat i.tdy{outline:2px solid var(--acc);outline-offset:1px}
+.key{display:flex;gap:4px;align-items:center;font-size:13px;color:var(--mute);margin-top:8px}.key i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.ents{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:6px}
+.ents li{display:grid;grid-template-columns:7.5em 6em 5em minmax(0,1fr) 40px;gap:10px;align-items:center;padding:8px 12px;background:var(--card);border-radius:10px;font-size:15px}
+.ents .d{font-family:"DM Mono",monospace;white-space:nowrap}.ents .n{text-align:right;font-family:"DM Mono",monospace;white-space:nowrap}.ents .t{color:var(--mute)}
+.empty{color:var(--mute);padding:14px 0}
+.foot{color:var(--mute);font-size:14px}
+.foot summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--ink)}
+.sync{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;align-items:end;margin-top:8px}
+.sync .row{display:flex;gap:8px;flex-wrap:wrap}.ghost{background:none;color:var(--navy);border:1px solid var(--line)}
+#ghmsg{margin:10px 0 0;color:var(--ink)}
+@media(max-width:700px){.ch{grid-template-columns:28px minmax(0,1fr) auto}.ctl{grid-column:1/-1}.note{grid-column:1/-1}.mv{grid-row:1;grid-column:3}.mv .ib{width:36px;height:36px}
+form.lg{grid-template-columns:1fr 1fr}form.lg .wide{grid-column:1/-1}form.lg .btn{grid-column:1/-1}
+.ents li{grid-template-columns:6.5em minmax(0,1fr) 40px}.ents .t{grid-column:1/3;grid-row:2;font-size:14px}.ents .m{display:none}.save{text-align:left}}`;
+const st=document.createElement('style');st.textContent=CSS2;document.head.appendChild(st);
+const DEF=[['Introduction',10],['Background and literature review',30],['Methods',25],['Results',40],['Discussion',25],['Conclusion',10]];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const num=(v,d)=>{const n=parseFloat(v);return isFinite(n)&&n>=0?Math.round(n*2)/2:d};
+function norm(R){
+  const s=Object.assign({title:'My thesis',due:'',weekly:2500,chapters:[],log:[],saved:0},R||{});
+  s.chapters=s.chapters.map((c,i)=>{const t=num(c.target,(DEF[i]||[0,20])[1]);return {id:c.id||uid(),name:c.name||'Chapter',target:t,pages:num(c.pages,Math.round((+c.pct||0)/100*t)),note:c.note||''}});
+  if(!Array.isArray(s.log))s.log=[];return s;
+}
+const LSK='thesis-tracker',GHK='thesis-tracker-github';
+let S;try{S=norm(JSON.parse($('#state').textContent))}catch(e){S=norm()}
+let gh=null;try{gh=JSON.parse(localStorage.getItem(GHK)||'null')}catch(e){}
+if(!gh){try{const L=JSON.parse(localStorage.getItem(LSK)||'null');if(L&&L.saved>S.saved)S=norm(L)}catch(e){}}
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const days=(a,b)=>Math.round((a-b)/864e5);
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+const pf=n=>(Math.round(n*2)/2).toLocaleString('en-US');
+const nice=s=>parse(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const stage=(p,t)=>!p?'Not started':p>=t?'Full length':p>=t/2?'Past halfway':'Writing';
+const tot=()=>S.chapters.reduce((a,c)=>[a[0]+c.pages,a[1]+c.target],[0,0]);
+
+/* ---------- saving: Claude artifact, GitHub repo, or this browser ---------- */
+let mode='pending',timer=null,dirty=false,ghSha=null,onClaude=false;
+const artP=(async()=>{try{return window.claude&&claude.use?await claude.use('artifact'):null}catch(e){return null}})();
+const NOTES={pending:'Connecting…',shared:'Saves automatically for everyone with access.',github:'Synced with GitHub · saves automatically.',saving:'Saving…',local:'Saving in this browser only.',error:'Couldn’t reach GitHub. Changes are kept in this browser for now.'};
+function setMode(m){mode=m;const n=$('#savenote');if(n)n.textContent=NOTES[m]+(S.saved?' Last updated '+new Date(S.saved).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'')}
+function touch(ms){S.saved=Date.now();dirty=true;clearTimeout(timer);timer=setTimeout(save,ms||1500)}
+function doc(){const sc='<'+'/script>';return '<!DOCTYPE html><html lang="en"><head>'+HEAD+'<style id="css">'+$('#css').textContent+'</style></head><body><div id="app"></div><script type="application/json" id="state">'+JSON.stringify(S).replace(/</g,'\\u003c')+sc+'<script id="app-js">'+$('#app-js').textContent+sc+'</body></html>'}
+const b64e=s=>{const u=new TextEncoder().encode(s);let b='';for(let i=0;i<u.length;i+=8192)b+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(b)};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+function ghReq(method,body){
+  const path=(gh.path||'data.json').replace(/^\/+/,'');
+  return fetch('https://api.github.com/repos/'+gh.repo+'/contents/'+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+gh.token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});
+}
+async function ghLoad(){
+  const r=await ghReq('GET');if(r.status===404){ghSha=null;return null}
+  if(!r.ok)throw new Error(r.status===401?'The token was refused (401). It may have expired.':'GitHub answered '+r.status+'. Check the repository name and the token’s access.');
+  const j=await r.json();ghSha=j.sha;return JSON.parse(b64d(j.content));
+}
+async function ghSave(){
+  const body={message:'Update thesis tracker',content:b64e(JSON.stringify(S,null,1))};if(ghSha)body.sha=ghSha;
+  let r=await ghReq('PUT',body);
+  if(r.status===409||r.status===422){try{const R=await ghLoad();if(R&&R.saved>S.saved){S=norm(R);render();return}}catch(e){}if(ghSha)body.sha=ghSha;r=await ghReq('PUT',body)}
+  if(!r.ok)throw new Error('GitHub answered '+r.status);
+  ghSha=(await r.json()).content.sha;
+}
+async function save(){
+  const a=await artP;
+  if(a&&mode!=='local'){setMode('saving');try{try{sessionStorage.setItem('tt-scroll',String(scrollY))}catch(e){}await a.publish(doc());dirty=false;return}catch(e){const k=String((e&&(e.code||e.message))||e);if(/conflict/i.test(k))return;setMode('local')}}
+  try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}
+  if(gh&&gh.token){setMode('saving');try{await ghSave();dirty=false;setMode('github')}catch(e){setMode('error')}}
+  else{dirty=false;setMode('local')}
+}
+artP.then(async a=>{
+  onClaude=!!a;const sy=$('#syncbox');if(sy)sy.hidden=onClaude;
+  if(a){setMode('shared');return}
+  if(gh&&gh.token){try{const R=await ghLoad();if(R){S=norm(R);render()}setMode('github')}catch(e){setMode('error')}}
+  else setMode('local');
+});
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState!=='visible'||onClaude||!gh||!gh.token||dirty)return;
+  try{const R=await ghLoad();if(R&&R.saved>S.saved){S=norm(R);render();setMode('github')}}catch(e){}
+});
+
+/* ---------- views ---------- */
+function chRow(c,i){
+  const r=c.target?Math.min(100,c.pages/c.target*100):0;
+  return `<li class="ch" data-i="${i}"><span class="num">${pad(i+1)}</span>
+  <input class="nm" data-f="name" value="${esc(c.name)}" aria-label="Chapter ${i+1} name">
+  <div class="ctl"><span class="pg"><button class="ib" data-a="minus" aria-label="One page less">−</button><input type="number" min="0" step="0.5" inputmode="decimal" data-f="pages" value="${c.pages}" aria-label="Pages written in chapter ${i+1}"><button class="ib" data-a="plus" aria-label="One page more">+</button> of <input type="number" min="0" step="1" inputmode="numeric" data-f="target" value="${c.target}" aria-label="Planned pages for chapter ${i+1}"> pages</span>
+  <span class="mb"><i style="width:${r}%"></i></span><span class="stg${c.target&&c.pages>=c.target?' d':''}">${stage(c.pages,c.target)}</span></div>
+  <input class="note" data-f="note" value="${esc(c.note)}" placeholder="Next step, e.g. finish section ${i+1}.2" aria-label="Next step for chapter ${i+1}">
+  <div class="mv"><button class="ib" data-a="up" aria-label="Move up" ${i?'':'disabled'}>↑</button><button class="ib" data-a="dn" aria-label="Move down" ${i<S.chapters.length-1?'':'disabled'}>↓</button><button class="ib" data-a="del" aria-label="Delete chapter">×</button></div></li>`;
+}
+function render(){
+  $('#app').innerHTML=`<header class="band top"><div class="wrap">
+  <div class="hd"><input id="title" class="title" value="${esc(S.title)}" maxlength="80" aria-label="Thesis title"><p class="save" id="savenote"></p></div>
+  <div class="hero">
+    <div class="big"><span id="pw">0</span><small>/ <span id="pt">0</span> pages</small><span class="lab" id="ovp"></span></div>
+    <div class="due"><span>Due date</span><input type="date" id="due" value="${esc(S.due)}" aria-label="Thesis due date"><p class="pace" id="pace"></p></div>
+    <div class="due"><b id="dleft">—</b><span id="dlab">Set a due date to see the countdown</span></div>
+  </div>
+  <div class="spine" id="spine" role="img" aria-label="Pages written by chapter"></div>
+  <div class="under"><span>0</span><span id="endlab"></span></div>
+  </div></header>
+  <section class="band"><div class="wrap">
+    <div class="sh"><h2>Chapters</h2><button class="btn" id="addch">+ Add chapter</button></div>
+    <p class="hint">Each chapter has a planned length; the bar above gives it that much room. Update pages written with − and +, or type a number. Click a name to rename it, and note the very next step so tomorrow starts easily.</p>
+    <ol class="chs" id="chs">${S.chapters.map(chRow).join('')}</ol>
+    ${S.chapters.length?'':'<p class="empty">No chapters yet. Add the first one.</p>'}
+  </div></section>
+  <section class="band alt"><div class="wrap">
+    <div class="sh"><h2>Writing log</h2></div>
+    <div class="stats" id="stats"></div>
+    <form class="lg" id="logf">
+      <label>Date<input type="date" name="date" value="${iso(today())}" required></label>
+      <label>Words<input type="number" name="words" min="0" step="1" inputmode="numeric" placeholder="500"></label>
+      <label>Minutes<input type="number" name="mins" min="0" step="5" inputmode="numeric" placeholder="60"></label>
+      <label class="wide">What I worked on<input name="note" maxlength="140" placeholder="Rewrote the methods intro"></label>
+      <button class="btn" type="submit">Log it</button>
+    </form>
+    <div class="hm"><div class="heat" id="heat" aria-label="Writing days over the last 20 weeks"></div>
+    <div class="key">Less <i style="background:var(--line)"></i><i style="background:var(--sky)"></i><i style="background:color-mix(in srgb,var(--navy) 45%,var(--sky))"></i><i style="background:color-mix(in srgb,var(--navy) 75%,var(--sky))"></i><i style="background:var(--navy)"></i> More words</div></div>
+    <ul class="ents" id="ents"></ul>
+  </div></section>
+  <footer class="band foot"><div class="wrap">
+    <details id="syncbox" ${onClaude?'hidden':''} ${gh?'':'open'}><summary>Sync with GitHub</summary>
+      <p>To share this tracker between devices, store its data in a private GitHub repository. Each person connects once per browser with a fine-grained token that can read and write that repository's contents. The token stays in this browser.</p>
+      <form class="sync" id="ghf">
+        <label>Repository (owner/name)<input name="repo" value="${esc(gh?gh.repo:'')}" placeholder="gabriel/thesis-data" required autocomplete="off"></label>
+        <label>Data file<input name="path" value="${esc(gh?gh.path:'data.json')}" required autocomplete="off"></label>
+        <label>Token<input name="token" type="password" value="" placeholder="${gh?'Connected. Paste a new one to replace it':'github_pat_…'}" ${gh?'':'required'} autocomplete="off"></label>
+        <div class="row"><button class="btn" type="submit">${gh?'Update':'Connect'}</button>${gh?'<button class="btn ghost" type="button" id="ghoff">Disconnect</button>':''}</div>
+      </form><p id="ghmsg" role="status"></p>
+    </details>
+  </div></footer>`;
+  setMode(mode);summary();logView();
+}
+function summary(){
+  const[p,t]=tot();$('#pw').textContent=pf(p);$('#pt').textContent=pf(t);
+  const ov=t?Math.min(100,Math.round(p/t*100)):0;$('#ovp').textContent=ov+'% of the planned length';
+  $('#spine').innerHTML=S.chapters.map((c,i)=>{const r=c.target?Math.min(100,c.pages/c.target*100):0;return `<div class="seg${r>=100?' done':''}${r<15?' zero':''}" style="flex-grow:${Math.max(c.target,1)}" title="${esc(c.name)}: ${pf(c.pages)} of ${pf(c.target)} pages"><i style="width:${r}%"></i><b>${i+1}</b></div>`}).join('');
+  $('#endlab').textContent=pf(t)+' pages';
+  const dl=$('#dleft'),lb=$('#dlab'),pc=$('#pace');
+  if(!S.due){dl.textContent='—';lb.textContent='Set a due date to see the countdown';pc.textContent='';return}
+  const n=days(parse(S.due),today()),left=Math.max(0,t-p);
+  if(n>0){dl.textContent=fmt(n);lb.textContent=(n===1?'day':'days')+' to go · about '+(n/7).toFixed(n<70?1:0)+' weeks';
+    pc.textContent=left<=0?'Every chapter is at full length. On to revising!':'To finish on time: about '+(left/Math.max(n/7,1)).toFixed(1)+' pages a week'}
+  else if(n===0){dl.textContent='Today';lb.textContent='Due today. You’ve got this';pc.textContent=''}
+  else{dl.textContent=fmt(-n);lb.textContent=(n===-1?'day':'days')+' past the due date';pc.textContent='Pick a new date if the plan has changed'}
+}
+function rowUpdate(li,c){
+  const r=c.target?Math.min(100,c.pages/c.target*100):0;li.querySelector('.mb i').style.width=r+'%';
+  const s=li.querySelector('.stg');s.textContent=stage(c.pages,c.target);s.classList.toggle('d',!!c.target&&c.pages>=c.target);summary();
+}
+function logView(){
+  const by={};S.log.forEach(e=>{const b=by[e.date]||(by[e.date]={w:0,m:0});b.w+=+e.words||0;b.m+=+e.mins||0});
+  const t=today();let d=new Date(t);if(!by[iso(d)])d.setDate(d.getDate()-1);let streak=0;while(by[iso(d)]){streak++;d.setDate(d.getDate()-1)}
+  const mon=new Date(t);mon.setDate(t.getDate()-((t.getDay()+6)%7));
+  let wk=0;for(const k in by)if(parse(k)>=mon&&parse(k)<=t)wk+=by[k].w;
+  const tw=S.log.reduce((a,e)=>a+(+e.words||0),0),hrs=S.log.reduce((a,e)=>a+(+e.mins||0),0)/60;
+  const g=Math.max(+S.weekly||0,0),gp=g?Math.min(100,Math.round(wk/g*100)):0;
+  $('#stats').innerHTML=`<div class="st fire"><b>${streak}</b><span>${streak===1?'day':'days'} in a row${streak?'':' · log today to start a streak'}</span></div>
+  <div class="st"><b>${fmt(wk)}</b><span>words this week${g?' · '+gp+'% of goal':''}</span><div class="gbar"><i style="width:${gp}%"></i></div><label class="goal">Weekly goal <input type="number" id="weekly" min="0" step="100" value="${g}" inputmode="numeric"> words</label></div>
+  <div class="st"><b>${fmt(tw)}</b><span>words logged in total · ${hrs.toFixed(hrs<10?1:0)} hours</span></div>`;
+  const start=new Date(mon);start.setDate(mon.getDate()-19*7);let cells='';
+  for(let i=0;i<140;i++){const x=new Date(start);x.setDate(start.getDate()+i);const k=iso(x),b=by[k];let c='';
+    if(x>t)c='fut';else if(b){c=b.w>=1000?'l4':b.w>=500?'l3':b.w>=200?'l2':'l1'}if(k===iso(t))c+=' tdy';
+    cells+=`<i class="${c}" title="${nice(k)}${b?': '+fmt(b.w)+' words'+(b.m?', '+b.m+' min':''):''}"></i>`}
+  $('#heat').innerHTML=cells;
+  const rec=S.log.slice().sort((a,b)=>b.date<a.date?-1:b.date>a.date?1:0).slice(0,12);
+  $('#ents').innerHTML=rec.length?rec.map(e=>`<li><span class="d">${esc(nice(e.date))}</span><span class="n">${fmt(e.words)} w</span><span class="n m">${e.mins?esc(e.mins)+' min':''}</span><span class="t">${esc(e.note)}</span><button class="ib" data-del="${esc(e.id)}" aria-label="Delete entry">×</button></li>`).join(''):'<li class="empty" style="background:none">Nothing logged yet. Even 100 words counts.</li>';
+}
+
+/* ---------- events ---------- */
+const app=$('#app');
+app.addEventListener('input',ev=>{
+  const el=ev.target;
+  if(el.id==='title'){S.title=el.value;touch(2000);return}
+  if(el.id==='weekly'){S.weekly=Math.max(0,+el.value||0);touch(2000);return}
+  const li=el.closest('.ch');if(!li||!el.dataset.f)return;const c=S.chapters[+li.dataset.i];const f=el.dataset.f;
+  if(f==='pages'||f==='target'){if(el.value==='')return;c[f]=num(el.value,c[f]);rowUpdate(li,c);touch(1500)}
+  else{c[f]=el.value;if(f==='name')summary();touch(2000)}
+});
+app.addEventListener('change',ev=>{
+  const el=ev.target;
+  if(el.id==='due'){S.due=el.value;summary();touch(800)}
+  else if(el.id==='weekly')logView();
+});
+app.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||b.type==='submit')return;
+  if(b.id==='addch'){S.chapters.push({id:uid(),name:'New chapter',pages:0,target:20,note:''});render();const n=app.querySelectorAll('.nm');const l=n[n.length-1];if(l){l.focus();l.select()}touch(2500);return}
+  if(b.id==='ghoff'){gh=null;try{localStorage.removeItem(GHK)}catch(e){}render();setMode('local');return}
+  if(b.dataset.del){S.log=S.log.filter(e=>e.id!==b.dataset.del);logView();touch(800);return}
+  const li=b.closest('.ch');if(!li)return;const i=+li.dataset.i,a=b.dataset.a,c=S.chapters[i];
+  if(a==='plus'||a==='minus'){c.pages=Math.max(0,c.pages+(a==='plus'?1:-1));li.querySelector('[data-f=pages]').value=c.pages;rowUpdate(li,c);touch(1500);return}
+  if(a==='del'){if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='Delete?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='×'}},3000);return}S.chapters.splice(i,1)}
+  else if(a==='up'&&i>0)S.chapters.splice(i-1,0,S.chapters.splice(i,1)[0]);
+  else if(a==='dn'&&i<S.chapters.length-1)S.chapters.splice(i+1,0,S.chapters.splice(i,1)[0]);
+  else return;
+  render();touch(1000);
+});
+app.addEventListener('submit',async ev=>{
+  ev.preventDefault();const f=new FormData(ev.target);
+  if(ev.target.id==='ghf'){
+    const repo=String(f.get('repo')||'').trim().replace(/^https:\/\/github\.com\//,'').replace(/\/+$/,''),path=String(f.get('path')||'data.json').trim(),token=String(f.get('token')||'').trim()||(gh&&gh.token);
+    const msg=$('#ghmsg');if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){msg.textContent='Enter the repository as owner/name, plus a token.';return}
+    gh={repo,path,token};msg.textContent='Connecting…';
+    try{const R=await ghLoad();try{localStorage.setItem(GHK,JSON.stringify(gh))}catch(e){}
+      if(R){S=norm(R);render();setMode('github');$('#ghmsg').textContent='Connected. Loaded the saved tracker from '+repo+'.'}
+      else{await ghSave();setMode('github');msg.textContent='Connected. Created '+path+' in '+repo+' with this tracker.'}}
+    catch(e){gh=null;msg.textContent='Couldn’t connect: '+e.message}
+    return;
+  }
+  const w=Math.max(0,Math.round(+f.get('words')||0)),m=Math.max(0,Math.round(+f.get('mins')||0));
+  if(!w&&!m){ev.target.elements.words.focus();return}
+  S.log.push({id:uid(),date:String(f.get('date')||iso(today())),words:w,mins:m,note:String(f.get('note')||'').slice(0,140)});
+  ev.target.elements.words.value='';ev.target.elements.mins.value='';ev.target.elements.note.value='';
+  logView();touch(400);
+});
+render();
+try{const y=sessionStorage.getItem('tt-scroll');if(y){sessionStorage.removeItem('tt-scroll');requestAnimationFrame(()=>scrollTo(0,+y))}}catch(e){}
+}</script></body></html>
